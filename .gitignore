@@ -39,6 +39,8 @@ yarn-error.log*
 
 # local media uploads (Phase 6 moves this to S3)
 /public/uploads
+# private digital-product files (paid downloads)
+/storage
 
 # typescript
 *.tsbuildinfo

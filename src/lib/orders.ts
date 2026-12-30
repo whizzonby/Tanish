@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { sendTransactionalEmail } from "@/lib/mailtrap";
 import { orderConfirmationEmail } from "@/lib/email-templates";
+import { downloadUrl, isOrderPaid } from "@/lib/downloads";
 
 // Stock is only decremented once an order is a firm commitment (COD) or
 // payment has actually been confirmed (PayPal capture / WiPay verified
@@ -28,17 +29,20 @@ export async function sendOrderConfirmation(orderId: string) {
   });
   if (!order) return;
 
+  const paid = isOrderPaid(order.status);
   const { subject, html } = orderConfirmationEmail({
     orderNumber: order.orderNumber,
     customerName: order.customerName,
     totalCents: order.totalCents,
     paymentMethod: order.paymentMethod,
+    paid,
     items: order.items.map((item) => ({
       nameSnapshot: item.nameSnapshot,
       priceSnapshot: item.priceSnapshot,
       quantity: item.quantity,
       isDigital: item.isDigital,
-      downloadUrl: item.variant.downloadUrl,
+      downloadUrl:
+        paid && item.isDigital && item.variant.downloadUrl ? downloadUrl(order.orderNumber, item.id) : null,
     })),
   });
 

@@ -4,6 +4,7 @@ import { generateOrderNumber } from "@/lib/order-number";
 import { decrementStockForOrder, sendOrderConfirmation } from "@/lib/orders";
 import { isPayPalConfigured, createPayPalOrder } from "@/lib/payments/paypal";
 import { isWiPayConfigured, createWiPayCheckout } from "@/lib/payments/wipay";
+import { getPaymentSettings } from "@/lib/payment-settings";
 
 type CheckoutBody = {
   items: { variantId: string; quantity: number }[];
@@ -19,11 +20,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Missing required checkout fields" }, { status: 400 });
   }
 
-  if (body.paymentMethod === "PAYPAL" && !isPayPalConfigured()) {
+  if (body.paymentMethod === "PAYPAL" && !(await isPayPalConfigured())) {
     return NextResponse.json({ error: "PayPal isn't available right now" }, { status: 400 });
   }
-  if (body.paymentMethod === "WIPAY" && !isWiPayConfigured()) {
+  if (body.paymentMethod === "WIPAY" && !(await isWiPayConfigured())) {
     return NextResponse.json({ error: "WiPay isn't available right now" }, { status: 400 });
+  }
+  if (body.paymentMethod === "COD" && !(await getPaymentSettings()).cod.enabled) {
+    return NextResponse.json({ error: "This payment option isn't available right now" }, { status: 400 });
   }
 
   const variantIds = body.items.map((i) => i.variantId);

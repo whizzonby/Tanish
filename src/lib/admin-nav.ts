@@ -9,6 +9,7 @@ export const adminNav = [
   { label: "Job Applications", href: "/admin/applications" },
   { label: "Products", href: "/admin/products" },
   { label: "Orders", href: "/admin/orders" },
+  { label: "Payments", href: "/admin/payments" },
   { label: "Blog", href: "/admin/blog" },
   { label: "Newsletter", href: "/admin/newsletter" },
   { label: "Settings", href: "/admin/settings" },

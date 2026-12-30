@@ -22,11 +22,14 @@ export function orderConfirmationEmail(order: {
   customerName: string;
   totalCents: number;
   paymentMethod: string;
+  /** True once payment is confirmed — download links are only included then. */
+  paid: boolean;
   items: {
     nameSnapshot: string;
     priceSnapshot: number;
     quantity: number;
     isDigital?: boolean;
+    /** Signed absolute download link (only set for paid orders). */
     downloadUrl?: string | null;
   }[];
 }) {
@@ -37,12 +40,12 @@ export function orderConfirmationEmail(order: {
     )
     .join("");
 
-  const paymentNote =
-    order.paymentMethod === "COD"
-      ? "We'll be in touch to arrange payment on delivery or pickup."
-      : "Your payment has been received — thank you!";
+  const paymentNote = order.paid
+    ? "Your payment has been received — thank you!"
+    : "We'll be in touch to arrange payment on delivery or pickup.";
 
-  const downloadItems = order.items.filter((item) => item.isDigital && item.downloadUrl);
+  const digitalItems = order.items.filter((item) => item.isDigital);
+  const downloadItems = order.paid ? digitalItems.filter((item) => item.downloadUrl) : [];
   const downloadsSection =
     downloadItems.length > 0
       ? `
@@ -54,8 +57,11 @@ export function orderConfirmationEmail(order: {
               `<p style="margin:4px 0;"><a href="${item.downloadUrl}" style="color:#b8860b;">Download ${item.nameSnapshot}</a></p>`
           )
           .join("")}
+        <p style="margin:8px 0 0; font-size:12px; color:#6b7280;">Keep this email — you can use these links again later.</p>
       </div>`
-      : "";
+      : !order.paid && digitalItems.length > 0
+        ? `<p style="margin:0 0 20px; color:#374151;">Your download links will be emailed to you as soon as payment is confirmed.</p>`
+        : "";
 
   return {
     subject: `Order confirmed — ${order.orderNumber}`,

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { formatPrice } from "@/lib/format";
+import { downloadPath, isOrderPaid } from "@/lib/downloads";
 
 export const metadata: Metadata = { title: "Order Confirmation" };
 
@@ -36,10 +37,13 @@ export default async function OrderConfirmationPage(
   if (!order) notFound();
 
   const message = statusMessages[order.status] ?? statusMessages.PENDING_PAYMENT;
-  const canDownload = order.status === "PAID" || order.status === "COD_PENDING";
-  const downloadItems = canDownload
-    ? order.items.filter((item) => item.isDigital && item.variant.downloadUrl)
-    : [];
+  // Downloads unlock only after payment is confirmed (COD orders unlock when
+  // the admin marks them PAID).
+  const digitalItems = order.items.filter((item) => item.isDigital && item.variant.downloadUrl);
+  const canDownload = isOrderPaid(order.status);
+  const downloadItems = canDownload ? digitalItems : [];
+  const awaitingPaymentForDownloads =
+    !canDownload && digitalItems.length > 0 && order.status !== "CANCELLED" && order.status !== "REFUNDED";
 
   return (
     <section className="mx-auto max-w-2xl px-6 py-20 lg:px-8">
@@ -57,13 +61,23 @@ export default async function OrderConfirmationPage(
               {downloadItems.map((item) => (
                 <a
                   key={item.id}
-                  href={item.variant.downloadUrl!}
+                  href={downloadPath(order.orderNumber, item.id)}
                   className="inline-flex items-center gap-2 rounded-full bg-navy-900 px-5 py-2.5 text-sm font-semibold text-cream-50 hover:bg-navy-800"
                 >
                   Download {item.nameSnapshot}
                 </a>
               ))}
             </div>
+            <p className="mt-3 text-xs text-navy-800/60">
+              The download links are also in your confirmation email.
+            </p>
+          </div>
+        )}
+
+        {awaitingPaymentForDownloads && (
+          <div className="mt-8 rounded-xl bg-cream-100 p-5 text-sm text-navy-800/80">
+            Your download{digitalItems.length > 1 ? "s" : ""} will be available here and emailed to you as
+            soon as payment is confirmed.
           </div>
         )}
 

@@ -26,7 +26,7 @@ export async function GET(request: Request) {
   }
 
   if (status === "success" && transactionId && total && hash) {
-    const validHash = verifyWiPayHash({ transactionId, total, hash });
+    const validHash = await verifyWiPayHash({ transactionId, total, hash });
     if (!validHash) {
       console.error("[wipay-callback] hash verification failed for order", orderId);
       return NextResponse.redirect(`${siteUrl}/store/order/${order.orderNumber}?pending=1`);

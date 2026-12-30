@@ -95,10 +95,15 @@ export function ProductVariantsEditor({ initialVariants }: { initialVariants: Va
             {variant.isDigital && (
               <div className="col-span-2 sm:col-span-6">
                 <FileUploadField
-                  label="Download file (sent to the customer after purchase)"
+                  label="Product file (customer can download it once payment is confirmed)"
                   value={variant.downloadUrl}
                   onChange={(url) => update(i, { downloadUrl: url })}
                 />
+                {!variant.downloadUrl && (
+                  <p className="mt-1 text-xs font-medium text-amber-600">
+                    No file uploaded yet — customers won&apos;t receive anything for this variant.
+                  </p>
+                )}
               </div>
             )}
           </div>

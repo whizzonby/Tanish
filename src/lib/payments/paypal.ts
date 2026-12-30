@@ -6,19 +6,39 @@ import {
   PaypalExperienceUserAction,
 } from "@paypal/paypal-server-sdk";
 import { getSiteUrl } from "@/lib/site-url";
+import { getPaymentSettings, paypalReady, type PayPalSettings } from "@/lib/payment-settings";
 
-export function isPayPalConfigured() {
-  return Boolean(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET);
+// Credentials come from Admin → Payments (falling back to PAYPAL_* env vars).
+export async function isPayPalConfigured() {
+  return paypalReady((await getPaymentSettings()).paypal);
 }
 
-function getClient() {
+async function getClient() {
+  const s = (await getPaymentSettings()).paypal;
   return new Client({
     clientCredentialsAuthCredentials: {
-      oAuthClientId: process.env.PAYPAL_CLIENT_ID!,
-      oAuthClientSecret: process.env.PAYPAL_CLIENT_SECRET!,
+      oAuthClientId: s.clientId,
+      oAuthClientSecret: s.clientSecret,
     },
-    environment: process.env.PAYPAL_ENV === "live" ? Environment.Production : Environment.Sandbox,
+    environment: s.mode === "live" ? Environment.Production : Environment.Sandbox,
   });
+}
+
+/** Checks credentials by requesting an OAuth token from PayPal. */
+export async function testPayPalCredentials(s: Pick<PayPalSettings, "mode" | "clientId" | "clientSecret">) {
+  const base = s.mode === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
+  const res = await fetch(`${base}/v1/oauth2/token`, {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${s.clientId}:${s.clientSecret}`).toString("base64")}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: "grant_type=client_credentials",
+    cache: "no-store",
+  });
+  if (res.ok) return { ok: true as const };
+  const data = await res.json().catch(() => null);
+  return { ok: false as const, error: data?.error_description || `PayPal returned ${res.status}` };
 }
 
 // Redirect-based flow (no PayPal JS SDK / buttons): create the order, send the
@@ -27,7 +47,7 @@ export async function createPayPalOrder(order: {
   orderNumber: string;
   totalCents: number;
 }): Promise<{ approveUrl: string; paypalOrderId: string }> {
-  const ordersController = new OrdersController(getClient());
+  const ordersController = new OrdersController(await getClient());
 
   const { result } = await ordersController.createOrder({
     body: {
@@ -63,7 +83,7 @@ export async function createPayPalOrder(order: {
 }
 
 export async function capturePayPalOrder(paypalOrderId: string) {
-  const ordersController = new OrdersController(getClient());
+  const ordersController = new OrdersController(await getClient());
   const { result } = await ordersController.captureOrder({ id: paypalOrderId });
   return result;
 }

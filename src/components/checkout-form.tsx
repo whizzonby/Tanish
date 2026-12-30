@@ -5,20 +5,21 @@ import Link from "next/link";
 import Image from "next/image";
 import { useCart } from "@/components/cart/cart-context";
 import { formatPrice } from "@/lib/format";
+import type { CheckoutMethods } from "@/lib/payment-settings";
 
 type PaymentMethod = "PAYPAL" | "WIPAY" | "COD";
 
-export function CheckoutForm({
-  paypalEnabled,
-  wipayEnabled,
-}: {
-  paypalEnabled: boolean;
-  wipayEnabled: boolean;
-}) {
+export function CheckoutForm({ methods }: { methods: CheckoutMethods }) {
   const { items, totalCents, clear } = useCart();
   const hasPhysicalItems = items.some((i) => !i.isDigital);
-  const defaultMethod: PaymentMethod = paypalEnabled ? "PAYPAL" : wipayEnabled ? "WIPAY" : "COD";
-  const [method, setMethod] = useState<PaymentMethod>(defaultMethod);
+  const defaultMethod: PaymentMethod | null = methods.paypal
+    ? "PAYPAL"
+    : methods.wipay
+      ? "WIPAY"
+      : methods.cod
+        ? "COD"
+        : null;
+  const [method, setMethod] = useState<PaymentMethod | null>(defaultMethod);
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
 
@@ -113,36 +114,43 @@ export function CheckoutForm({
 
         <div className="space-y-3 border-t border-navy-800/10 pt-6">
           <p className="text-sm font-semibold text-navy-900">Payment method</p>
-          {paypalEnabled && (
+          {methods.paypal && (
             <PaymentOption
               id="paypal"
-              label="PayPal"
+              label={methods.paypal.mode === "sandbox" ? "PayPal (test mode)" : "PayPal"}
               description="Pay securely with your PayPal account or card."
               checked={method === "PAYPAL"}
               onChange={() => setMethod("PAYPAL")}
             />
           )}
-          {wipayEnabled && (
+          {methods.wipay && (
             <PaymentOption
               id="wipay"
-              label="WiPay"
-              description="Caribbean card checkout (JMD/USD)."
+              label={methods.wipay.environment === "sandbox" ? "WiPay (test mode)" : "WiPay"}
+              description={`Caribbean card checkout (${methods.wipay.currency}).`}
               checked={method === "WIPAY"}
               onChange={() => setMethod("WIPAY")}
             />
           )}
-          <PaymentOption
-            id="cod"
-            label="Cash on Delivery"
-            description="Pay when your order arrives or is completed."
-            checked={method === "COD"}
-            onChange={() => setMethod("COD")}
-          />
+          {methods.cod && (
+            <PaymentOption
+              id="cod"
+              label={methods.cod.label}
+              description={methods.cod.instructions}
+              checked={method === "COD"}
+              onChange={() => setMethod("COD")}
+            />
+          )}
+          {!method && (
+            <p className="rounded-lg bg-cream-100 px-4 py-3 text-sm text-navy-800/70">
+              Online checkout is temporarily unavailable. Please contact us to complete your order.
+            </p>
+          )}
         </div>
 
         <button
           type="submit"
-          disabled={status === "loading"}
+          disabled={status === "loading" || !method}
           className="w-full rounded-full bg-navy-900 px-6 py-3.5 text-sm font-semibold text-cream-50 transition-colors hover:bg-navy-800 disabled:opacity-60"
         >
           {status === "loading" ? "Placing order…" : `Place order — ${formatPrice(totalCents)}`}

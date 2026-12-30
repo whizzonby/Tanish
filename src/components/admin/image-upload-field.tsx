@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import Image from "next/image";
 import { uploadMedia } from "@/app/admin/actions/upload";
+import { IMAGE_ACCEPT, isAllowedImage, MAX_IMAGE_BYTES } from "@/lib/upload-types";
 
 export function ImageUploadField({
   name,
@@ -19,8 +20,18 @@ export function ImageUploadField({
 
   function onFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     setError(null);
+
+    if (!isAllowedImage(file)) {
+      setError("Please choose a PNG, JPG, WebP, GIF or AVIF image.");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setError("Image is too large (max 10 MB).");
+      return;
+    }
 
     const formData = new FormData();
     formData.set("file", file);
@@ -28,7 +39,8 @@ export function ImageUploadField({
     startTransition(async () => {
       try {
         const result = await uploadMedia(formData);
-        setUrl(result.url);
+        if ("error" in result) setError(result.error);
+        else setUrl(result.url);
       } catch {
         setError("Upload failed — please try again.");
       }
@@ -52,7 +64,7 @@ export function ImageUploadField({
         <div>
           <input
             type="file"
-            accept="image/*"
+            accept={IMAGE_ACCEPT}
             onChange={onFileChange}
             disabled={isPending}
             className="block text-xs text-navy-800/70 file:mr-3 file:rounded-full file:border-0 file:bg-navy-900 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-cream-50"

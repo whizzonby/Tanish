@@ -1,36 +1,31 @@
 import { createHash } from "node:crypto";
 import { getSiteUrl } from "@/lib/site-url";
+import { getPaymentSettings, wipayReady, type WiPaySettings } from "@/lib/payment-settings";
 
 // Integration reference: WiPay Payments API Documentation v1.0.8 (23/12/2024),
 // https://wipaycaribbean.com/WiPay-API-Documentation.pdf
 //
 // Sandbox credentials are fixed by WiPay regardless of the merchant's real
 // account: account_number "1234567890", api_key "123".
+//
+// Settings come from Admin → Payments (falling back to WIPAY_* env vars).
 const SANDBOX_ACCOUNT_NUMBER = "1234567890";
 const SANDBOX_API_KEY = "123";
 
-function countryCode() {
-  return (process.env.WIPAY_COUNTRY_CODE || "JM").toLowerCase();
+async function settings(): Promise<WiPaySettings> {
+  return (await getPaymentSettings()).wipay;
 }
 
-function environment(): "sandbox" | "live" {
-  return process.env.WIPAY_ENVIRONMENT === "live" ? "live" : "sandbox";
+function accountNumber(s: WiPaySettings) {
+  return s.environment === "sandbox" ? SANDBOX_ACCOUNT_NUMBER : s.accountNumber;
 }
 
-function requestEndpoint() {
-  return `https://${countryCode()}.wipayfinancial.com/plugins/payments/request`;
+function apiKey(s: WiPaySettings) {
+  return s.environment === "sandbox" ? SANDBOX_API_KEY : s.apiKey;
 }
 
-export function isWiPayConfigured() {
-  return environment() === "sandbox" || Boolean(process.env.WIPAY_ACCOUNT_NUMBER && process.env.WIPAY_API_KEY);
-}
-
-function accountNumber() {
-  return environment() === "sandbox" ? SANDBOX_ACCOUNT_NUMBER : process.env.WIPAY_ACCOUNT_NUMBER!;
-}
-
-function apiKey() {
-  return environment() === "sandbox" ? SANDBOX_API_KEY : process.env.WIPAY_API_KEY!;
+export async function isWiPayConfigured() {
+  return wipayReady(await settings());
 }
 
 export async function createWiPayCheckout(order: {
@@ -39,12 +34,15 @@ export async function createWiPayCheckout(order: {
   customerEmail: string;
   customerName: string;
 }): Promise<{ url: string; transactionId: string }> {
+  const s = await settings();
+  const country = s.countryCode.toLowerCase();
+
   const params = new URLSearchParams({
-    account_number: accountNumber(),
-    country_code: countryCode().toUpperCase(),
-    currency: process.env.WIPAY_CURRENCY || "USD",
-    environment: environment(),
-    fee_structure: process.env.WIPAY_FEE_STRUCTURE || "customer_pay",
+    account_number: accountNumber(s),
+    country_code: country.toUpperCase(),
+    currency: s.currency,
+    environment: s.environment,
+    fee_structure: s.feeStructure,
     method: "credit_card",
     order_id: order.orderNumber,
     origin: "caring-touch-reno-store",
@@ -54,7 +52,7 @@ export async function createWiPayCheckout(order: {
     email: order.customerEmail,
   });
 
-  const res = await fetch(requestEndpoint(), {
+  const res = await fetch(`https://${country}.wipayfinancial.com/plugins/payments/request`, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
@@ -73,7 +71,7 @@ export async function createWiPayCheckout(order: {
 
 // WiPay only returns `hash` for status=success responses:
 // md5(transaction_id + original_total + api_key), no separators.
-export function verifyWiPayHash({
+export async function verifyWiPayHash({
   transactionId,
   total,
   hash,
@@ -82,6 +80,8 @@ export function verifyWiPayHash({
   total: string;
   hash: string;
 }) {
-  const expected = createHash("md5").update(`${transactionId}${total}${apiKey()}`).digest("hex");
+  const key = apiKey(await settings());
+  if (!key) return false;
+  const expected = createHash("md5").update(`${transactionId}${total}${key}`).digest("hex");
   return expected === hash;
 }
