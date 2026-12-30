@@ -3,6 +3,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { ProductPurchasePanel } from "@/components/product-purchase-panel";
+import { ReadMoreText } from "@/components/read-more-text";
 import { getSiteSettings } from "@/lib/site-settings";
 
 export async function generateStaticParams() {
@@ -49,9 +50,12 @@ export default async function ProductPage(props: PageProps<"/store/[slug]">) {
           <h1 className="font-serif text-3xl font-semibold text-navy-950 sm:text-4xl">
             {product.name}
           </h1>
-          <p className="mt-4 text-navy-800/75">
-            {product.longDescription ?? product.description}
-          </p>
+          <div className="mt-4">
+            <ReadMoreText
+              text={product.longDescription ?? product.description}
+              className="text-navy-800/75"
+            />
+          </div>
 
           <div className="mt-8">
             {product.variants.length === 0 ? (
