@@ -39,8 +39,36 @@ function readProductForm(formData: FormData) {
     isActive,
     comingSoon,
     images: imageUrl ? [imageUrl] : [],
-    variants: variants.filter((v) => v.label && v.sku),
+    // Keep any row the admin actually filled in. Rows used to be dropped
+    // silently when Label or SKU was blank, losing the price and uploaded file.
+    variants: variants
+      .filter(
+        (v) =>
+          v.id ||
+          v.label?.trim() ||
+          v.sku?.trim() ||
+          String(v.priceDollars ?? "").trim() ||
+          v.downloadUrl?.trim()
+      )
+      .map((v) => ({
+        ...v,
+        label: v.label?.trim() || (v.isDigital ? "Digital download" : "Standard"),
+        sku: v.sku?.trim() ?? "",
+      })),
   };
+}
+
+/** Generates a SKU from the product slug that no other variant uses yet. */
+async function uniqueSku(productId: string, label: string, taken: Set<string>) {
+  const product = await prisma.product.findUnique({ where: { id: productId }, select: { slug: true } });
+  const base = `${product?.slug ?? "item"}-${slugify(label) || "variant"}`.toUpperCase();
+  let sku = base;
+  let n = 1;
+  while (taken.has(sku) || (await prisma.productVariant.findUnique({ where: { sku } }))) {
+    sku = `${base}-${++n}`;
+  }
+  taken.add(sku);
+  return sku;
 }
 
 async function syncVariants(productId: string, variants: VariantRow[]) {
@@ -58,10 +86,11 @@ async function syncVariants(productId: string, variants: VariantRow[]) {
     }
   }
 
+  const takenSkus = new Set(variants.map((v) => v.sku).filter(Boolean));
   for (const variant of variants) {
     const data = {
       label: variant.label,
-      sku: variant.sku,
+      sku: variant.sku || (await uniqueSku(productId, variant.label, takenSkus)),
       priceCents: Math.round(Number(variant.priceDollars || 0) * 100),
       stock: variant.isDigital || variant.stock === "" ? null : Number(variant.stock),
       isDigital: variant.isDigital,

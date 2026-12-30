@@ -32,7 +32,10 @@ export default async function StorePage() {
       <div className="mt-14 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
         {products.map((product) => {
           const images = Array.isArray(product.images) ? (product.images as string[]) : [];
-          const lowestPrice = Math.min(...product.variants.map((v) => v.priceCents));
+          const lowestPrice =
+            product.variants.length > 0
+              ? Math.min(...product.variants.map((v) => v.priceCents))
+              : null;
           return (
             <Link
               key={product.slug}
@@ -62,9 +65,12 @@ export default async function StorePage() {
                 <p className="mt-1.5 line-clamp-2 text-sm text-navy-800/70">
                   {product.description}
                 </p>
-                <p className="mt-4 text-sm font-semibold text-gold-600">
-                  From {formatPrice(lowestPrice)}
-                </p>
+                {lowestPrice !== null && (
+                  <p className="mt-4 text-sm font-semibold text-gold-600">
+                    {product.variants.length > 1 ? "From " : ""}
+                    {formatPrice(lowestPrice)}
+                  </p>
+                )}
               </div>
             </Link>
           );

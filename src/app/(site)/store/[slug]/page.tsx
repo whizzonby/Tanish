@@ -54,6 +54,11 @@ export default async function ProductPage(props: PageProps<"/store/[slug]">) {
           </p>
 
           <div className="mt-8">
+            {product.variants.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-navy-800/20 bg-cream-100 p-4 text-sm text-navy-800/70">
+                This item isn&apos;t available to buy yet.
+              </p>
+            ) : (
             <ProductPurchasePanel
               contactEmail={settings.email}
               product={{
@@ -70,6 +75,7 @@ export default async function ProductPage(props: PageProps<"/store/[slug]">) {
                 })),
               }}
             />
+            )}
           </div>
         </div>
       </div>

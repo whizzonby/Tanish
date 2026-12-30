@@ -43,13 +43,13 @@ export function ProductVariantsEditor({ initialVariants }: { initialVariants: Va
         {variants.map((variant, i) => (
           <div key={i} className="grid grid-cols-2 gap-3 rounded-lg border border-navy-800/10 p-3 sm:grid-cols-6">
             <input
-              placeholder="Label (e.g. Hardcover)"
+              placeholder="Label, e.g. eBook (optional)"
               value={variant.label}
               onChange={(e) => update(i, { label: e.target.value })}
               className="col-span-2 rounded-lg border border-navy-800/15 px-3 py-2 text-sm sm:col-span-2"
             />
             <input
-              placeholder="SKU"
+              placeholder="SKU (auto if blank)"
               value={variant.sku}
               onChange={(e) => update(i, { sku: e.target.value })}
               className="rounded-lg border border-navy-800/15 px-3 py-2 text-sm"
